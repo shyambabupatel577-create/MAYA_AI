@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f0b1e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>MAYA AI - हिंदी वॉइस असिस्टेंट</title>
+
+  <!-- Google Fonts for crisp Devanagari & UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-primary: #0f0b1e;
+      --bg-secondary: #191332;
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-border: rgba(255, 255, 255, 0.1);
+      --accent-1: #ec4899; /* Warm Pink */
+      --accent-2: #8b5cf6; /* Violet */
+      --accent-3: #38bdf8; /* Cyan glow */
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --user-bubble: linear-gradient(135deg, #7c3aed, #db2777);
+      --maya-bubble: #1e183a;
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Android Mobile App Container */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh; /* Adapts to Android Chrome address bar */
+      max-width: 480px;
+      margin: 0 auto;
+      background: radial-gradient(circle at top right, rgba(139, 92, 246, 0.16), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(236, 72, 153, 0.12), transparent 45%),
+                  var(--bg-primary);
+      position: relative;
+    }
+
+    /* Top App Bar */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: rgba(15, 11, 30, 0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--surface-border);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Animated Maya Orb */
+    .maya-orb {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2), var(--accent-3));
+      background-size: 200% 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 16px rgba(236, 72, 153, 0.45);
+      position: relative;
+      transition: transform 0.3s ease;
+    }
+
+    .maya-orb::after {
+      content: "म";
+      font-weight: 700;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .maya-orb.speaking {
+      animation: orbPulse 1s ease-in-out infinite alternate, gradientShift 2s linear infinite;
+    }
+
+    .maya-orb.listening {
+      animation: orbListen 1.2s ease-in-out infinite;
+    }
+
+    .brand-text h1 {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #fff, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      display: inline-block;
+    }
+
+    .status-dot.listening { background: #ec4899; box-shadow: 0 0 8px #ec4899; }
+    .status-dot.speaking { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .icon-btn:active {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(0.95);
+    }
+
+    .icon-btn.muted {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    /* Chat Area */
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    .message-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 84%;
+      animation: fadeUp 0.25s ease-out;
+    }
+
+    .message-row.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .message-row.maya {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 20px;
+      font-size: 15px;
+      line-height: 1.55;
+      word-wrap: break-word;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    }
+
+    .message-row.user .bubble {
+      background: var(--user-bubble);
+      color: #fff;
+      border-bottom-right-radius: 6px;
+    }
+
+    .message-row.maya .bubble {
+      background: var(--maya-bubble);
+      color: var(--text-main);
+      border: 1px solid var(--surface-border);
+      border-bottom-left-radius: 6px;
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      padding: 0 4px;
+    }
+
+    .search-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-size: 13px;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    /* Live Transcript Preview */
+    .live-transcript {
+      margin: 0 16px 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(236, 72, 153, 0.12);
+      border: 1px solid rgba(236, 72, 153, 0.3);
+      font-size: 14px;
+      color: #fbcfe8;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-transcript.active {
+      display: flex;
+    }
+
+    /* Quick Suggestion Chips */
+    .chips-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 16px 10px;
+      scrollbar-width: none;
+    }
+
+    .chips-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .chip:active {
+      background: rgba(236, 72, 153, 0.25);
+      border-color: var(--accent-1);
+      transform: scale(0.96);
+    }
+
+    /* Bottom Control Dock (Android Thumb Zone) */
+    .bottom-dock {
+      padding: 10px 16px calc(14px + var(--safe-bottom));
+      background: rgba(15, 11, 30, 0.92);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--surface-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .text-input-row {
+      display: none;
+      width: 100%;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .text-input-row.open {
+      display: flex;
+    }
+
+    .text-input-row input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 24px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .text-input-row input:focus {
+      border-color: var(--accent-1);
+    }
+
+    .send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .mic-controls-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+
+    .side-control-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .side-control-btn:active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* Prominent Microphone Button */
+    .mic-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mic-ring {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid var(--accent-1);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mic-wrapper.listening .mic-ring {
+      animation: rippleOut 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    }
+
+    .mic-wrapper.listening .mic-ring:nth-child(2) {
+      animation-delay: 0.7s;
+    }
+
+    .mic-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(236, 72, 153, 0.45);
+      transition: transform 0.2s, box-shadow 0.2s;
+      z-index: 2;
+    }
+
+    .mic-btn:active {
+      transform: scale(0.92);
+    }
+
+    .mic-wrapper.listening .mic-btn {
+      background: linear-gradient(135deg, #f43f5e, #ec4899);
+      box-shadow: 0 0 32px rgba(244, 63, 94, 0.7);
+      transform: scale(1.06);
+    }
+
+    .mic-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Settings Modal (Bottom Sheet for Android) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #1a1433;
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid var(--surface-border);
+      padding: 20px 20px calc(24px + var(--safe-bottom));
+      animation: slideUp 0.25s ease-out;
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+      margin: 0 auto 16px;
+    }
+
+    .sheet-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group select,
+    .form-group input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--surface-border);
+      background: #0f0b1e;
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-primary, .btn-secondary {
+      flex: 1;
+      padding: 12px;
+      border-radius: 14px;
+      border: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: #fff;
+      border: 1px solid var(--surface-border);
+    }
+
+    /* Animations */
+    @keyframes rippleOut {
+      0% { transform: scale(1); opacity: 0.75; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+
+    @keyframes orbPulse {
+      from { transform: scale(1); box-shadow: 0 0 14px rgba(56, 189, 248, 0.5); }
+      to { transform: scale(1.12); box-shadow: 0 0 24px rgba(236, 72, 153, 0.8); }
+    }
+
+    @keyframes orbListen {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); box-shadow: 0 0 24px rgba(236, 72, 153, 0.85); }
+    }
+
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 100% 50%; }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="maya-orb" id="mayaOrb"></div>
+        <div class="brand-text">
+          <h1>MAYA AI</h1>
+          <div class="status-text">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusLabel">तैयार हूँ</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="muteBtn" title="आवाज़ बंद/चालू करें" aria-label="आवाज़">
+          <svg id="volOnIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+          <svg id="volOffIcon" style="display:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="सेटिंग्स" aria-label="सेटिंग्स">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Conversation Area -->
+    <main class="chat-container" id="chatContainer"></main>
+
+    <!-- Live Speech Preview -->
+    <div class="live-transcript" id="liveTranscript">
+      <span>🎙️</span>
+      <span id="liveText">सुन रही हूँ...</span>
+    </div>
+
+    <!-- Quick Hindi Prompt Chips -->
+    <div class="chips-bar" id="chipsBar">
+      <button class="chip" data-text="नमस्ते माया, तुम कौन हो?">तुम कौन हो?</button>
+      <button class="chip" data-text="अभी कितने बजे हैं?">समय बताओ</button>
+      <button class="chip" data-text="आज की तारीख क्या है?">आज की तारीख</button>
+      <button class="chip" data-text="एक मज़ेदार चुटकुला सुनाओ">चुटकुला सुनाओ</button>
+      <button class="chip" data-text="कोई अच्छा सुविचार सुनाओ">सुविचार</button>
+    </div>
+
+    <!-- Bottom Thumb-Zone Controls -->
+    <footer class="bottom-dock">
+      <div class="text-input-row" id="textInputRow">
+        <input type="text" id="textInput" placeholder="हिंदी में लिखें..." autocomplete="off" />
+        <button class="send-btn" id="sendTextBtn" aria-label="भेजें">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </button>
+      </div>
+
+      <div class="mic-controls-row">
+        <button class="side-control-btn" id="toggleKeyboardBtn" title="कीबोर्ड दिखाएं/छुपाएं" aria-label="कीबोर्ड">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><path d="M6 8h.001"></path><path d="M10 8h.001"></path><path d="M14 8h.001"></path><path d="M18 8h.001"></path><path d="M8 12h.001"></path><path d="M12 12h.001"></path><path d="M16 12h.001"></path><path d="M7 16h10"></path></svg>
+        </button>
+
+        <div class="mic-wrapper" id="micWrapper">
+          <div class="mic-ring"></div>
+          <div class="mic-ring"></div>
+          <button class="mic-btn" id="micBtn" aria-label="माइक दबाएं">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+          </button>
+        </div>
+
+        <button class="side-control-btn" id="clearChatBtn" title="चैट साफ़ करें" aria-label="साफ़ करें">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </button>
+      </div>
+
+      <div class="mic-hint" id="micHint">बोलने के लिए माइक बटन दबाएं</div>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">माया AI सेटिंग्स</div>
+
+      <div class="form-group">
+        <label for="voiceSelect">हिंदी आवाज़ चुनें (महिला आवाज़ डिफ़ॉल्ट)</label>
+        <select id="voiceSelect"></select>
+      </div>
+
+      <div class="form-group">
+        <label for="apiKeyInput">Gemini API Key (वैकल्पिक - स्मार्ट AI जवाब के लिए)</label>
+        <input type="password" id="apiKeyInput" placeholder="बिना Key के भी लोकल मोड में काम करेगा" />
+      </div>
+
+      <div class="sheet-actions">
+        <button class="btn-secondary" id="testVoiceBtn">आवाज़ जांचें</button>
+        <button class="btn-primary" id="saveSettingsBtn">सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // DOM Elements
+    const chatContainer = document.getElementById('chatContainer');
+    const micBtn = document.getElementById('micBtn');
+    const micWrapper = document.getElementById('micWrapper');
+    const micHint = document.getElementById('micHint');
+    const liveTranscript = document.getElementById('liveTranscript');
+    const liveText = document.getElementById('liveText');
+    const mayaOrb = document.getElementById('mayaOrb');
+    const statusDot = document.getElementById('statusDot');
+    const statusLabel = document.getElementById('statusLabel');
+    const muteBtn = document.getElementById('muteBtn');
+    const volOnIcon = document.getElementById('volOnIcon');
+    const volOffIcon = document.getElementById('volOffIcon');
+    const toggleKeyboardBtn = document.getElementById('toggleKeyboardBtn');
+    const textInputRow = document.getElementById('textInputRow');
+    const textInput = document.getElementById('textInput');
+    const sendTextBtn = document.getElementById('sendTextBtn');
+    const clearChatBtn = document.getElementById('clearChatBtn');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const testVoiceBtn = document.getElementById('testVoiceBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+    // App State
+    let isListening = false;
+    let isMuted = false;
+    let availableVoices = [];
+    let selectedVoiceURI = localStorage.getItem('maya_voice_uri') || '';
+    let geminiApiKey = localStorage.getItem('maya_gemini_key') || '';
+
+    apiKeyInput.value = geminiApiKey;
+
+    // 1. Speech Synthesis (Female Hindi Voice)
+    const synth = window.speechSynthesis;
+
+    function loadVoices() {
+      availableVoices = synth.getVoices();
+      voiceSelect.innerHTML = '';
+
+      // Filter Hindi voices first, then Indian English / others as fallback
+      const hindiVoices = availableVoices.filter(v =>
+        v.lang.toLowerCase().includes('hi') ||
+        v.name.toLowerCase().includes('hindi') ||
+        v.name.includes('हिन्दी')
+      );
+
+      const listToShow = hindiVoices.length > 0 ? hindiVoices : availableVoices;
+
+      listToShow.forEach(voice => {
+        const option = document.createElement('option');
+        option.value = voice.voiceURI;
+        option.textContent = `${voice.name} (${voice.lang})`;
+        voiceSelect.appendChild(option);
+      });
+
+      // Auto-select best female Hindi voice if not manually saved
+      if (selectedVoiceURI && listToShow.some(v => v.voiceURI === selectedVoiceURI)) {
+        voiceSelect.value = selectedVoiceURI;
+      } else if (hindiVoices.length > 0) {
+        const femaleKeywords = ['female', 'swara', 'lekha', 'heera', 'kalpana', 'aditi', 'neerja', 'google हिन्दी'];
+        const bestFemale = hindiVoices.find(v =>
+          femaleKeywords.some(k => v.name.toLowerCase().includes(k))
+        ) || hindiVoices[0];
+
+        selectedVoiceURI = bestFemale.voiceURI;
+        voiceSelect.value = selectedVoiceURI;
+      }
+    }
+
+    loadVoices();
+    if (synth.onvoiceschanged !== undefined) {
+      synth.onvoiceschanged = loadVoices;
+    }
+
+    function setAssistantState(state) {
+      mayaOrb.classList.remove('listening', 'speaking');
+      statusDot.classList.remove('listening', 'speaking');
+
+      if (state === 'listening') {
+        mayaOrb.classList.add('listening');
+        statusDot.classList.add('listening');
+        statusLabel.textContent = 'सुन रही हूँ...';
+      } else if (state === 'speaking') {
+        mayaOrb.classList.add('speaking');
+        statusDot.classList.add('speaking');
+        statusLabel.textContent = 'बोल रही हूँ...';
+      } else if (state === 'thinking') {
+        statusLabel.textContent = 'सोच रही हूँ...';
+      } else {
+        statusLabel.textContent = 'तैयार हूँ';
+      }
+    }
+
+    function speakHindi(text) {
+      if (!('speechSynthesis' in window) || isMuted) return;
+
+      // Cancel any ongoing speech so Android Chrome doesn't queue up
+      synth.cancel();
+
+      // Clean emojis/markdown before speaking
+      const cleanText = text.replace(/[*#_~`🔊🎙️✨😊😄🙏]/g, '').trim();
+      if (!cleanText) return;
+
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = 'hi-IN';
+
+      const chosenVoice = availableVoices.find(v => v.voiceURI === selectedVoiceURI) ||
+                          availableVoices.find(v => v.lang.toLowerCase().includes('hi'));
+      if (chosenVoice) {
+        utterance.voice = chosenVoice;
+      }
+
+      // Warm female voice tuning
+      utterance.pitch = 1.08;
+      utterance.rate = 0.98;
+
+      utterance.onstart = () => setAssistantState('speaking');
+      utterance.onend = () => setAssistantState('idle');
+      utterance.onerror = () => setAssistantState('idle');
+
+      synth.speak(utterance);
+    }
+
+    // 2. Speech Recognition (Hindi Speech-to-Text)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'hi-IN';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micWrapper.classList.add('listening');
+        micHint.textContent = 'बोलिए, मैं सुन रही हूँ...';
+        liveTranscript.classList.add('active');
+        liveText.textContent = 'सुन रही हूँ...';
+        setAssistantState('listening');
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        let finalTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript;
+          } else {
+            interim += transcript;
+          }
+        }
+
+        if (interim) {
+          liveText.textContent = interim;
+        }
+
+        if (finalTranscript.trim()) {
+          liveText.textContent = finalTranscript.trim();
+          handleUserInput(finalTranscript.trim());
+        }
+      };
+
+      recognition.onerror = (event) => {
+        stopListeningUI();
+        if (event.error === 'not-allowed') {
+          addMessage('maya', 'माइक्रोफ़ोन की अनुमति नहीं मिली। कृपया ब्राउज़र सेटिंग्स से माइक की अनुमति दें या नीचे कीबोर्ड से लिखें।');
+        } else if (event.error === 'no-speech') {
+          micHint.textContent = 'कुछ सुनाई नहीं दिया, फिर से कोशिश करें';
+        } else {
+          micHint.textContent = 'बोलने के लिए माइक बटन दबाएं';
+        }
+      };
+
+      recognition.onend = () => {
+        stopListeningUI();
+      };
+    } else {
+      micHint.textContent = 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है, कीबोर्ड का उपयोग करें';
+    }
+
+    function stopListeningUI() {
+      isListening = false;
+      micWrapper.classList.remove('listening');
+      liveTranscript.classList.remove('active');
+      if (statusLabel.textContent === 'सुन रही हूँ...') {
+        setAssistantState('idle');
+      }
+      if (micHint.textContent.includes('सुन रही हूँ')) {
+        micHint.textContent = 'बोलने के लिए माइक बटन दबाएं';
+      }
+    }
+
+    function toggleMic() {
+      if (!recognition) {
+        textInputRow.classList.add('open');
+        textInput.focus();
+        return;
+      }
+
+      // Stop Maya from talking when user taps the mic
+      if (synth.speaking) {
+        synth.cancel();
+      }
+
+      if (isListening) {
+        recognition.stop();
+      } else {
+        try {
+          recognition.start();
+        } catch (err) {
+          recognition.stop();
+        }
+      }
+    }
+
+    // 3. UI Helpers
+    function getCurrentTimeLabel() {
+      return new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addMessage(sender, text, searchUrl = null) {
+      const row = document.createElement('div');
+      row.className = `message-row ${sender}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = text;
+
+      if (searchUrl) {
+        const link = document.createElement('a');
+        link.href = searchUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'search-action-btn';
+        link.textContent = '🔍 Google पर देखें';
+        bubble.appendChild(document.createElement('br'));
+        bubble.appendChild(link);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.textContent = `${sender === 'maya' ? 'माया AI' : 'आप'} • ${getCurrentTimeLabel()}`;
+
+      row.appendChild(bubble);
+      row.appendChild(meta);
+      chatContainer.appendChild(row);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // 4. Maya AI Hindi Brain (Local + Optional Gemini API)
+    const jokes = [
+      'टीचर ने पप्पू से पूछा: बताओ, सबसे पुराना जानवर कौन सा है? पप्पू बोला: ज़ेबरा! टीचर: वो कैसे? पप्पू: क्योंकि वह अभी भी ब्लैक एंड व्हाइट है!',
+      'पप्पू डॉक्टर के पास गया और बोला: डॉक्टर साहब, मुझे भूलने की बीमारी हो गई है। डॉक्टर: कब से? पप्पू: कब से क्या?',
+      'मम्मी: बेटा, तुमने होमवर्क क्यों नहीं किया? बेटा: मम्मी, लाइट चली गई थी। मम्मी: तो मोमबत्ती जला लेते! बेटा: माचिस नहीं थी। मम्मी: माचिस क्यों नहीं थी? बेटा: पूजा घर से लाने में डर लग रहा था, क्योंकि वहां अंधेरा था!'
+    ];
+
+    const quotes = [
+      'कठिन समय में भी उम्मीद मत छोड़िए, क्योंकि सबसे घने बादलों के पीछे ही सबसे चमकदार सूरज छिपा होता है।',
+      'सफलता एक दिन में नहीं मिलती, लेकिन लगातार की गई मेहनत से एक दिन ज़रूर मिलती है।',
+      'खुद पर विश्वास रखिए, आप जो सोच सकते हैं, उसे हासिल भी कर सकते हैं।'
+    ];
+
+    function getHindiTimeResponse() {
+      const now = new Date();
+      let hours = now.getHours();
+      const minutes = now.getMinutes();
+
+      let period = 'सुबह';
+      if (hours >= 12 && hours < 16) period = 'दोपहर';
+      else if (hours >= 16 && hours < 20) period = 'शाम';
+      else if (hours >= 20 || hours < 4) period = 'रात';
+
+      const displayHour = hours % 12 || 12;
+      if (minutes === 0) {
+        return `अभी ${period} के ठीक ${displayHour} बजे हैं।`;
+      }
+      return `अभी ${period} के ${displayHour} बजकर ${minutes} मिनट हुए हैं।`;
+    }
+
+    function getHindiDateResponse() {
+      const days = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+      const months = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+      const now = new Date();
+      return `आज ${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()} है।`;
+    }
+
+    async function fetchGeminiResponse(userQuery) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+      const payload = {
+        systemInstruction: {
+          parts: [{
+            text: "आपका नाम माया (MAYA AI) है। आप एक मददगार, विनम्र और स्मार्ट महिला हिंदी वॉइस असिस्टेंट हैं। हमेशा सरल, प्राकृतिक और संक्षिप्त हिंदी (देवनागरी) में जवाब दें। अपने वाक्यों में स्त्रीलिंग व्याकरण का प्रयोग करें (जैसे 'मैं आपकी मदद कर सकती हूँ', 'मैंने खोज लिया है')। उत्तर छोटे रखें ताकि सुनने में अच्छे लगें।"
+          }]
+        },
+        contents: [{ role: "user", parts: [{ text: userQuery }] }]
+      };
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) throw new Error('API Error');
+      const data = await res.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || null;
+    }
+
+    function getLocalHindiResponse(input) {
+      const q = input.toLowerCase();
+
+      if (/नमस्ते|नमस्कार|हेलो|हाय|hello|hi|प्रणाम/.test(q)) {
+        return { text: 'नमस्ते! मैं माया हूँ। बताइए, आज मैं आपकी क्या मदद कर सकती हूँ?' };
+      }
+      if (/सुप्रभात|गुड मॉर्निंग/.test(q)) {
+        return { text: 'सुप्रभात! आपका दिन शुभ और मंगलमय हो। बताइए क्या सेवा करूँ?' };
+      }
+      if (/शुभ रात्रि|गुड नाइट/.test(q)) {
+        return { text: 'शुभ रात्रि! अच्छे सपने देखें और आराम करें।' };
+      }
+      if (/तुम कौन हो|तुम्हारा नाम|अपना परिचय|who are you/.test(q)) {
+        return { text: 'मेरा नाम माया AI है। मैं आपकी पर्सनल हिंदी वॉइस असिस्टेंट हूँ, जो आपके फ़ोन पर आपकी मदद के लिए बनाई गई हूँ।' };
+      }
+      if (/कैसी हो|क्या हाल|how are you/.test(q)) {
+        return { text: 'मैं बिल्कुल ठीक हूँ, धन्यवाद! आशा है आप भी अच्छे होंगे। बताइए क्या काम है?' };
+      }
+      if (/समय|टाइम|बजे|time/.test(q)) {
+        return { text: getHindiTimeResponse() };
+      }
+      if (/तारीख|दिनांक|आज कौन सा दिन|आज क्या दिन|date/.test(q)) {
+        return { text: getHindiDateResponse() };
+      }
+      if (/चुटकुला|जोक|हंसाओ|joke/.test(q)) {
+        const joke = jokes[Math.floor(Math.random() * jokes.length)];
+        return { text: joke };
+      }
+      if (/सुविचार|विचार|मोटिवेशन|quote/.test(q)) {
+        const quote = quotes[Math.floor(Math.random() * quotes.length)];
+        return { text: quote };
+      }
+      if (/धन्यवाद|शुक्रिया|थैंक यू|thank/.test(q)) {
+        return { text: 'आपका स्वागत है! कभी भी मदद चाहिए हो तो मुझे आवाज़ दीजिएगा।' };
+      }
+      if (/बाय|अलविदा|bye/.test(q)) {
+        return { text: 'अलविदा! अपना ख्याल रखिएगा।' };
+      }
+
+      // Simple Math Evaluation
+      const mathMatch = q.match(/(\d+)\s*(\+|जोड़|प्लस|\-|घटा|माइनस|\*|x|गुना|×|\/|भाग)\s*(\d+)/);
+      if (mathMatch) {
+        const a = parseFloat(mathMatch[1]);
+        const op = mathMatch[2];
+        const b = parseFloat(mathMatch[3]);
+        let ans = 0;
+        if (op === '+' || op === 'जोड़' || op === 'प्लस') ans = a + b;
+        else if (op === '-' || op === 'घटा' || op === 'माइनस') ans = a - b;
+        else if (op === '*' || op === 'x' || op === 'गुना' || op === '×') ans = a * b;
+        else if (op === '/' || op === 'भाग') ans = b !== 0 ? (a / b).toFixed(2) : 'असंभव';
+        return { text: `इसका उत्तर ${ans} है।` };
+      }
+
+      // Fallback with Google Search link
+      const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(input)}`;
+      return {
+        text: `मैंने आपकी बात सुनी: "${input}"। इसके बारे में ताज़ा जानकारी के लिए आप नीचे दिए गए बटन से Google पर देख सकते हैं।`,
+        searchUrl
+      };
+    }
+
+    async function handleUserInput(text) {
+      if (!text) return;
+      addMessage('user', text);
+      setAssistantState('thinking');
+
+      let replyText = '';
+      let searchUrl = null;
+
+      if (geminiApiKey) {
+        try {
+          const aiReply = await fetchGeminiResponse(text);
+          if (aiReply) replyText = aiReply;
+        } catch (err) {
+          // Fallback to local if API fails
+        }
+      }
+
+      if (!replyText) {
+        const local = getLocalHindiResponse(text);
+        replyText = local.text;
+        searchUrl = local.searchUrl || null;
+      }
+
+      addMessage('maya', replyText, searchUrl);
+      speakHindi(replyText);
+    }
+
+    // 5. Event Listeners
+    micBtn.addEventListener('click', toggleMic);
+
+    muteBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      muteBtn.classList.toggle('muted', isMuted);
+      volOnIcon.style.display = isMuted ? 'none' : 'block';
+      volOffIcon.style.display = isMuted ? 'block' : 'none';
+      if (isMuted) {
+        synth.cancel();
+        setAssistantState('idle');
+      }
+    });
+
+    toggleKeyboardBtn.addEventListener('click', () => {
+      textInputRow.classList.toggle('open');
+      if (textInputRow.classList.contains('open')) {
+        textInput.focus();
+      }
+    });
+
+    sendTextBtn.addEventListener('click', () => {
+      const val = textInput.value.trim();
+      if (val) {
+        textInput.value = '';
+        handleUserInput(val);
+      }
+    });
+
+    textInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        sendTextBtn.click();
+      }
+    });
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const query = chip.getAttribute('data-text');
+        handleUserInput(query);
+      });
+    });
+
+    clearChatBtn.addEventListener('click', () => {
+      synth.cancel();
+      chatContainer.innerHTML = '';
+      const welcome = 'नमस्ते! मैं माया AI हूँ। बात करने के लिए नीचे माइक बटन दबाएं।';
+      addMessage('maya', welcome);
+    });
+
+    // Settings Modal Logic
+    settingsBtn.addEventListener('click', () => {
+      loadVoices();
+      settingsModal.classList.add('open');
+    });
+
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target === settingsModal) {
+        settingsModal.classList.remove('open');
+      }
+    });
+
+    testVoiceBtn.addEventListener('click', () => {
+      selectedVoiceURI = voiceSelect.value;
+      speakHindi('नमस्ते, मैं माया हूँ। क्या मेरी आवाज़ स्पष्ट सुनाई दे रही है?');
+    });
+
+    saveSettingsBtn.addEventListener('click', () => {
+      selectedVoiceURI = voiceSelect.value;
+      geminiApiKey = apiKeyInput.value.trim();
+      localStorage.setItem('maya_voice_uri', selectedVoiceURI);
+      localStorage.setItem('maya_gemini_key', geminiApiKey);
+      settingsModal.classList.remove('open');
+    });
+
+    // Initial Greeting
+    window.addEventListener('DOMContentLoaded', () => {
+      addMessage('maya', 'नमस्ते! मैं माया AI हूँ, आपकी हिंदी वॉइस असिस्टेंट। बात करने के लिए नीचे दिया गया माइक बटन दबाएं।');
+    });
+  </script>
+</body>
+</html>
