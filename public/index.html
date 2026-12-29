@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAYA AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:white;font-family:Arial,sans-serif}
+header{padding:20px;text-align:center;background:#202a40;font-size:25px;font-weight:bold}
+main{max-width:650px;margin:auto;padding:15px}
+#chat{height:65vh;overflow:auto;padding:10px}
+.msg{padding:13px;margin:10px 0;border-radius:14px;line-height:1.5;white-space:pre-wrap}
+.user{background:#344b75;margin-left:35px}
+.maya{background:#263449;margin-right:35px}
+.controls{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:14px;border-radius:12px;border:0;font-size:16px}
+button{padding:13px;border:0;border-radius:12px;background:#8b70ff;color:white;font-size:16px}
+#status{text-align:center;color:#b8c3da;padding:10px}
+</style>
+</head>
+<body>
+<header>✨ MAYA AI</header>
+<main>
+<div id="chat">
+<div class="msg maya">नमस्ते! मैं MAYA हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?</div>
+</div>
+<div id="status">आपकी सहायक तैयार है</div>
+<div class="controls">
+<input id="message" placeholder="यहाँ लिखें..." />
+<button onclick="sendMessage()">भेजें</button>
+<button onclick="listen()">🎤</button>
+</div>
+</main>
+<script>
+const chat=document.getElementById("chat");
+const input=document.getElementById("message");
+const statusBox=document.getElementById("status");
+let history=[];
+
+function addMessage(text,who){
+ const div=document.createElement("div");
+ div.className="msg "+who;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+function speak(text){
+ if(!("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ const utter=new SpeechSynthesisUtterance(text);
+ utter.lang="hi-IN";
+ utter.rate=0.95;
+ const voices=speechSynthesis.getVoices();
+ const hindi=voices.filter(v=>v.lang.toLowerCase().startsWith("hi"));
+ const female=hindi.find(v=>/female|swara|lekha|kalpana/i.test(v.name));
+ if(female)utter.voice=female;
+ speechSynthesis.speak(utter);
+}
+
+async function sendMessage(){
+ const message=input.value.trim();
+ if(!message)return;
+ speechSynthesis.cancel();
+ addMessage(message,"user");
+ input.value="";
+ statusBox.textContent="MAYA सोच रही है...";
+ try{
+  const response=await fetch("/api/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message,history})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Request failed");
+  const reply=data.reply||"माफ कीजिए, फिर से पूछिए।";
+  addMessage(reply,"maya");
+  history.push({role:"user",text:message});
+  history.push({role:"model",text:reply});
+  history=history.slice(-10);
+  statusBox.textContent="तैयार हूँ";
+  speak(reply);
+ }catch(error){
+  addMessage("अभी जवाब नहीं मिल पाया। कृपया थोड़ी देर बाद कोशिश करें।","maya");
+  statusBox.textContent="कनेक्शन में समस्या";
+ }
+}
+
+function listen(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){
+  statusBox.textContent="इस ब्राउज़र में आवाज पहचान उपलब्ध नहीं है।";
+  return;
+ }
+ speechSynthesis.cancel();
+ const recognition=new Speech();
+ recognition.lang="hi-IN";
+ recognition.interimResults=false;
+ statusBox.textContent="सुन रही हूँ...";
+ recognition.onresult=e=>{
+  input.value=e.results[0][0].transcript;
+  sendMessage();
+ };
+ recognition.onerror=()=>{
+  statusBox.textContent="आवाज समझ नहीं आई। फिर कोशिश करें।";
+ };
+ recognition.onend=()=>{
+  if(statusBox.textContent==="सुन रही हूँ...")
+   statusBox.textContent="तैयार हूँ";
+ };
+ recognition.start();
+}
+
+input.addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendMessage();
+});
+</script>
+</body>
+</html>
