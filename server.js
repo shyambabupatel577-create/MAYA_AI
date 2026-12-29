@@ -62,7 +62,7 @@ app.post("/api/chat", async (req, res) => {
     res.json({ reply: result.text || "माफ कीजिए, फिर से पूछिए।" });
 
   } catch (error) {
-    console.error("Gemini request failed");
+    console.error("Gemini request failed:", error);
     res.status(500).json({ error: "AI response failed. Please try again." });
   }
 });
