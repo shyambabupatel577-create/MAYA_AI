@@ -28,7 +28,9 @@ app.post("/api/chat", async (req, res) => {
     const message = req.body.message;
 
     if (typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ error: "Message is required" });
+      return res.status(400).json({
+        error: "Message is required"
+      });
     }
 
     const history = Array.isArray(req.body.history)
@@ -52,19 +54,22 @@ app.post("/api/chat", async (req, res) => {
     });
 
     const result = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-
+      model: "gemini-3.5-flash-lite",
       contents,
       config: {
         systemInstruction: systemPrompt
       }
     });
 
-    res.json({ reply: result.text || "माफ कीजिए, फिर से पूछिए।" });
+    res.json({
+      reply: result.text || "माफ कीजिए, फिर से पूछिए।"
+    });
 
   } catch (error) {
     console.error("Gemini request failed:", error);
-    res.status(500).json({ error: "AI response failed. Please try again." });
+    res.status(500).json({
+      error: "AI response failed"
+    });
   }
 });
 
@@ -73,5 +78,5 @@ app.get("/", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log("MAYA AI server is running");
+  console.log("MAYA AI server is running on port " + PORT);
 });
