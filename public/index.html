@@ -8,107 +8,104 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101522;color:white;font-family:Arial,sans-serif}
-header{padding:20px;text-align:center;background:#202a40;font-size:25px;font-weight:bold}
-main{max-width:650px;margin:auto;padding:15px}
-#chat{height:65vh;overflow:auto;padding:10px}
-.msg{padding:13px;margin:10px 0;border-radius:14px;line-height:1.5;white-space:pre-wrap}
-.user{background:#344b75;margin-left:35px}
-.maya{background:#263449;margin-right:35px}
-.controls{display:flex;gap:8px}
-input{flex:1;min-width:0;padding:14px;border-radius:12px;border:0;font-size:16px}
-button{padding:13px;border:0;border-radius:12px;background:#8b70ff;color:white;font-size:16px}
-#status{text-align:center;color:#b8c3da;padding:10px}
+header{padding:20px;text-align:center;background:#202d49;font-size:25px;font-weight:bold}
+#chat{height:68vh;overflow:auto;padding:15px}
+.msg{padding:14px;margin:12px 0;border-radius:16px;max-width:88%;line-height:1.6;white-space:pre-wrap}
+.user{background:#405d91;margin-left:auto}
+.maya{background:#263449;margin-right:auto}
+#status{text-align:center;color:#aab8d0;padding:8px}
+.controls{position:fixed;bottom:0;background:#101522;width:100%;padding:14px;display:flex;gap:8px}
+input{flex:1;min-width:0;padding:15px;border:0;border-radius:14px;font-size:16px}
+button{padding:14px;border:0;border-radius:14px;background:#805cf5;color:white;font-size:16px}
+#mic{background:#a15cf5}
 </style>
 </head>
 <body>
 <header>✨ MAYA AI</header>
-<main>
 <div id="chat">
-<div class="msg maya">नमस्ते! मैं MAYA हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?</div>
+<div class="msg maya">नमस्ते! मैं माया हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?</div>
 </div>
 <div id="status">आपकी सहायक तैयार है</div>
 <div class="controls">
-<input id="message" placeholder="यहाँ लिखें..." />
+<input id="message" placeholder="यहाँ लिखें...">
 <button onclick="sendMessage()">भेजें</button>
-<button onclick="listen()">🎤</button>
+<button id="mic" onclick="listen()">🎙️</button>
 </div>
-</main>
+
 <script>
 const chat=document.getElementById("chat");
 const input=document.getElementById("message");
 const statusBox=document.getElementById("status");
+
 let history=[];
 
-function addMessage(text,who){
+function addMessage(type,text){
  const div=document.createElement("div");
- div.className="msg "+who;
+ div.className="msg "+type;
  div.textContent=text;
  chat.appendChild(div);
  chat.scrollTop=chat.scrollHeight;
 }
 
-function speak(text){
- if(!("speechSynthesis" in window))return;
- speechSynthesis.cancel();
- const utter=new SpeechSynthesisUtterance(text);
- utter.lang="hi-IN";
- utter.rate=0.95;
- const voices=speechSynthesis.getVoices();
- const hindi=voices.filter(v=>v.lang.toLowerCase().startsWith("hi"));
- const female=hindi.find(v=>/female|swara|lekha|kalpana/i.test(v.name));
- if(female)utter.voice=female;
- speechSynthesis.speak(utter);
+async function sendMessage(text){
+ text=(text || input.value).trim();
+ if(!text)return;
+
+ input.value="";
+ addMessage("user",text);
+ statusBox.textContent="माया जवाब सोच रही है...";
+
+ try{
+   const response=await fetch("/api/chat",{
+     method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({
+       message:text,
+       history:history.slice(-10)
+     })
+   });
+
+   const data=await response.json();
+
+   if(!response.ok) throw new Error(data.error || "सर्वर में समस्या");
+
+   const reply=data.reply || "माफ कीजिए, जवाब नहीं मिला।";
+   history.push({role:"user",text:text});
+   history.push({role:"model",text:reply});
+
+   addMessage("maya",reply);
+   speak(reply);
+   statusBox.textContent="माया तैयार है";
+
+ }catch(error){
+   addMessage("maya","माफ कीजिए, अभी सर्वर से कनेक्शन नहीं हो पाया। कृपया थोड़ी देर बाद कोशिश करें।");
+   statusBox.textContent="कनेक्शन में समस्या";
+ }
 }
 
-async function sendMessage(){
- const message=input.value.trim();
- if(!message)return;
+function speak(text){
+ if(!window.speechSynthesis)return;
  speechSynthesis.cancel();
- addMessage(message,"user");
- input.value="";
- statusBox.textContent="MAYA सोच रही है...";
- try{
-  const response=await fetch("/api/chat",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message,history})
-  });
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||"Request failed");
-  const reply=data.reply||"माफ कीजिए, फिर से पूछिए।";
-  addMessage(reply,"maya");
-  history.push({role:"user",text:message});
-  history.push({role:"model",text:reply});
-  history=history.slice(-10);
-  statusBox.textContent="तैयार हूँ";
-  speak(reply);
- }catch(error){
-  addMessage("अभी जवाब नहीं मिल पाया। कृपया थोड़ी देर बाद कोशिश करें।","maya");
-  statusBox.textContent="कनेक्शन में समस्या";
- }
+ const msg=new SpeechSynthesisUtterance(text);
+ msg.lang="hi-IN";
+ msg.rate=0.95;
+ speechSynthesis.speak(msg);
 }
 
 function listen(){
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Speech){
-  statusBox.textContent="इस ब्राउज़र में आवाज पहचान उपलब्ध नहीं है।";
-  return;
+ const SR=window.SpeechRecognition || window.webkitSpeechRecognition;
+ if(!SR){
+   statusBox.textContent="इस ब्राउज़र में वॉइस सुविधा उपलब्ध नहीं है";
+   return;
  }
- speechSynthesis.cancel();
- const recognition=new Speech();
+ const recognition=new SR();
  recognition.lang="hi-IN";
- recognition.interimResults=false;
- statusBox.textContent="सुन रही हूँ...";
- recognition.onresult=e=>{
-  input.value=e.results[0][0].transcript;
-  sendMessage();
- };
- recognition.onerror=()=>{
-  statusBox.textContent="आवाज समझ नहीं आई। फिर कोशिश करें।";
- };
- recognition.onend=()=>{
-  if(statusBox.textContent==="सुन रही हूँ...")
-   statusBox.textContent="तैयार हूँ";
+ recognition.onstart=()=>statusBox.textContent="मैं सुन रही हूँ...";
+ recognition.onresult=e=>sendMessage(e.results[0][0].transcript);
+ recognition.onerror=()=>statusBox.textContent="फिर से माइक दबाकर कोशिश करें";
+ recognition.onend=()=> {
+   if(statusBox.textContent==="मैं सुन रही हूँ...")
+     statusBox.textContent="आपकी सहायक तैयार है";
  };
  recognition.start();
 }
